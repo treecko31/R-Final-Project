@@ -1,0 +1,215 @@
+---
+title: "R-Final-Project"
+author: "John Adams"
+format: html
+---
+
+## Introduction
+
+Measles, also known as rubeola, is an (WHAT IS MEASLES?, n.d.). Those who contract measles, usually children and adolescents, typically exhibit a defining symptom known as Koplik spots, which are white spots with a reddish background on the inner lining of the cheeks (Steichen & Dautheville, 2009). Patients may also experience varying symptoms, including an extremely high fever, dry cough, runny nose, conjunctivitis, and possibly death (A Preventable Disease That’s on the Rise-Measles - Symptoms & Causes - Mayo Clinic, 2025). Because of the ease of transmission of the virus, endemics all around the globe have historically popped up like crazy (History of Measles Vaccination, 2018).
+
+It wasn’t until 1954, during a measles outbreak at a Boston boarding school, that the measles virus was isolated from infected individuals and subsequently manipulated to create a vaccine for the illness, which was licensed for public use in 1963. Later in 1971, the measles vaccine was combined with the mumps and rubella vaccines to create the MMR vaccine, which is still widely used today. Before these ground-breaking inventions, globally, there were an estimated 30 million cases and 2 million deaths annually. That means the vaccine has saved an estimated 94 million lives since its invention (Stockemer et al., 2012). 
+
+Despite the significant advances the vaccine has brought to society, it has historically not been as accessible in the developing world (Tulchinsky et al., 2025). Additionally, recent skepticism about vaccines has led to lower vaccination rates in more established countries such as the United States. As a result, it is vital to monitor trends in measles vaccine coverage and cases worldwide to ensure that the once-rampant and feared disease does not make a significant comeback (M. Lelinneth B. Novilla et al., 2023). Therefore, this study aims to answer the question: What will be the projected cases and incidence rates of measles worldwide look like based on the vaccination coverage?
+
+### Methods
+
+This study aims to examine data collected by the World Health Organization on measles cases, incidence rate per 1,000,000, and vaccination coverage across various defined regions of the world, 1980-2024. The data collected focuses on measles cases and vaccination coverage in six distinct areas: Africa, Eastern Mediterranean, Europe, the Americas, South-east Asia, and the Western Pacific.
+
+The measles cases, incidence rate per 1,000,000, and vaccination rate data sets were first cleaned by removing irrelevant columns and rows via the filter() and select() functions. Moreover, the titles for each dataset’s variables were changed to a more readable, understandable name using the rename() function. For the vaccine coverage data set, two separate data sets, one only containing 1st dose coverage and the other only 2nd dose coverage, were created from the big vaccine data set using the filter() function to filter out the vaccine dose irrelevant for that data set. The two vaccine dosage data sets were then graphed as line plots, illustrating the vaccine coverage (%) in each WHO Region over the specified time period, using the ggplot2 package. Additionally, the data for the measles incidence rate per 1,000,000 individuals were similarly plotted and facet-wrapped using facet_wrap() to separate each region into its own space for ease of viewing.
+
+After cleaning all of the data, the two new sets were processed by using the dplyr package’s merge() function. One data set was created by merging vaccination coverage and measles case data. The other is to merge measles incidence rate data with vaccination coverage after combining the data into two large datasets, linear regression models were created for each using the stats package: one with vaccine coverage as the predictor variable and measles cases as the response variable, and the other with vaccination coverage as the predictor variable and the measles incidence rate per 1,000,000 as the response. Before performing the linear regression analysis, both the predictor and response variables needed to be converted to numeric values using the as.numeric() function. Next, the models' residuals were plotted using the plot() function to determine whether they met all assumptions. Once all assumptions were met, the model was summarized using the summary() function to determine the intercept, slope, and significance values. Next, the rsq package was used to determine the R-squared value for each model. 
+
+## Results
+
+```{r}
+#| include: false
+measlescases_data <- read.csv("Measles reported cases and incidence 2025-10-11 13-07 UTC.csv", check.names = FALSE)
+  
+measlesvaccine_data <- read.csv("Measles vaccination coverage 2025-18-11 13-22 UTC (1).csv")
+
+measlesincidence_data <- read.csv("Measles reported cases and incidence 2025-27-11 13-12 UTC.csv", check.names = FALSE)
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+library(FSAdata)
+library(rsq)
+library(reshape2)
+
+```
+
+```{r}
+#| include: false
+measlesincidence_clean <- measlesincidence_data %>%
+  rename(Region = `Country / Region`) %>%
+  select(-c("Disease", "Denominator")) %>%
+    filter(Region != "Exported: 2025-6-12 22:5 UTC") %>%
+   mutate(across(-1, as.numeric)) %>%
+
+pivot_longer(cols = c('2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011', '2010', '2009', '2008', '2007', '2006', '2005', '2004', '2003', '2002', '2001', '2000', '1999', '1998', '1997', '1996', '1995', '1994', '1993', '1992', '1991', '1990', '1989', '1988', '1987', '1986', '1985', '1984', '1983', '1982', '1981', '1980'), names_to = "Year", values_to = "Incidence_Rate_per_million")
+```
+
+```{r}
+#| include: false
+measlescases_clean <- measlescases_data %>%
+  rename(Region = `Country / Region`) %>%
+  select(-c("Disease")) %>%
+  filter(Region != "Exported: 2025-10-11 22:44 UTC") %>%
+  pivot_longer(cols = c('2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012', '2011', '2010', '2009', '2008', '2007', '2006', '2005', '2004', '2003', '2002', '2001', '2000', '1999', '1998', '1997', '1996', '1995', '1994', '1993', '1992', '1991', '1990', '1989', '1988', '1987', '1986', '1985', '1984', '1983', '1982', '1981', '1980'), names_to = "Year", values_to = "Cases")
+measlescases_clean2 <- measlescases_data %>%
+  rename(Region = `Country / Region`) %>%
+  select(-c("Disease")) %>%
+  filter(Region != "Exported: 2025-10-11 22:44 UTC") %>%
+  pivot_longer(cols = c('2024', '2023', '2022', '2021', '2020', '2019', '2018', '2017', '2016', '2015', '2014'), names_to = "Year", values_to = "Cases")
+```
+
+```{r}
+#| include: false
+measlesvaccine_clean <- measlesvaccine_data %>%
+  select(-c(GROUP, CODE, ANTIGEN, COVERAGE_CATEGORY, COVERAGE_CATEGORY_DESCRIPTION, TARGET_NUMBER, DOSES)) %>%
+  rename(Year = YEAR, Region = NAME) %>%
+  drop_na()
+```
+
+```{r}
+#| include: false
+measlesvaccine_1stdose <- measlesvaccine_data %>%
+  select(-c(GROUP, CODE, ANTIGEN, COVERAGE_CATEGORY, COVERAGE_CATEGORY_DESCRIPTION, TARGET_NUMBER, DOSES)) %>%
+  filter(ANTIGEN_DESCRIPTION == "Measles-containing vaccine, 1st dose")
+```
+
+```{r}
+#| include: false
+measlesvaccine_2nddose <- measlesvaccine_data %>%
+  select(-c(GROUP, CODE, ANTIGEN, COVERAGE_CATEGORY, COVERAGE_CATEGORY_DESCRIPTION, TARGET_NUMBER, DOSES)) %>%
+  filter(ANTIGEN_DESCRIPTION == "Measles-containing vaccine, 2nd dose")
+```
+
+```{r}
+#| echo: false
+#| warning: false
+#| fig-cap: "Figure 1: Measles Vaccination Coverage of 1st Dose (%) in Various WHO regions from 1980-2024"
+measlesvaccine_1stdose %>%
+ggplot(mapping = aes(x = YEAR, y = COVERAGE, color = NAME, shape = NAME )) +
+geom_point() +
+geom_line() +
+  labs(x = "Year", y = "Vaccine Coverage (%)", color = "WHO Regions", shape = "WHO Regions") +
+  theme_classic()
+```
+
+The vaccine coverage for the 1st measles vaccine dose increases heavily over time for all regions, but starts to level off at around 2010, and then slightly dips around 2020, to where coverage then recovers slightly to modern day.
+
+```{r}
+#| echo: false
+#| warning: false
+#| fig-cap: "Figure 2: Measles Vaccination Coverage of 2nd Dose (%) in Various WHO regions from 1980-2024"
+measlesvaccine_2nddose %>%
+ggplot(mapping = aes(x = YEAR, y = COVERAGE, color = NAME, shape = NAME )) +
+geom_point() +
+geom_line() +
+  labs(x = "Year", y = "Vaccine Coverage (%)", color = "WHO Regions", shape = "WHO Regions") +
+  theme_classic() 
+
+```
+
+The vaccine coverage for the 2nd measles vaccine dose increases heavily over time for all regions.
+
+```{r}
+#| echo: false
+#| warning: false
+#| fig-cap: "Figure 3. Measles incidence rate per 1,000,000 individuals in the 6 WHO Regions from 1980-2024"
+measlesincidence_clean %>%
+ggplot(mapping = aes(x = Year, y = `Incidence_Rate_per_million`, color = Region, shape = Region, group = 1 )) +
+  facet_wrap(~Region) +
+geom_point() +
+geom_line() +
+  labs(x = "Year", y = "Incidence Rate per 1,000,000", color = "WHO Regions", shape = "WHO Regions") +
+  theme_classic() +
+  theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
+```
+
+Over time there is a significant decrease in the measles incidence rate per 1,000,000 individuals in all 6 regions. However, in more recent years, the incidence rate per 1,000,000 has subtly increased in the Western Mediterranean, European, and African Regions.
+
+```{r}
+#| include: false
+measles_combined <- merge(measlescases_clean, measlesvaccine_clean, by = c("Year", "Region")) %>%
+  filter(ANTIGEN_DESCRIPTION == "Measles-containing vaccine, 1st dose")
+```
+
+```{r}
+#| include: false
+measles_coverage <- lm(as.numeric(Cases) ~ as.numeric(COVERAGE), data = measles_combined)
+summary(measles_coverage)
+rsq(measles_coverage)
+
+```
+
+$$
+\hat{y}_{cases} = \beta_0 + \beta_{coverage} 
+$$\
+Y hat cases is the expected increase in measles cases of a given region as a result of the vaccine coverage. If the value of vaccine coverage were zero, the projected measles cases in a given region would be 1015.836. For each percentage increase in measles vaccine coverage for a given region, the projected measles cases would decrease by 7.787. However, Measles vaccine coverage doesn't have a significant relationship with measles cases (p = 0.6893). Furthermore, the R-squared of this relationship is 0.009088, meaning that not a lot of the variance of measles cases is predicted by this model.
+
+```{r}
+#| include: false
+measles_incidencefix <- measlesincidence_clean %>%
+  drop_na()
+measles_combined2 <- merge(measlesvaccine_clean, measles_incidencefix, by = c("Year", "Region")) %>%
+  filter(ANTIGEN_DESCRIPTION == "Measles-containing vaccine, 1st dose")
+
+measles_combined2 <- lm(as.numeric(Incidence_Rate_per_million) ~ as.numeric(COVERAGE), data = measles_combined2)
+summary(measles_combined2)
+rsq(measles_combined2)
+
+```
+
+$$
+\hat{y}_{incidence} = \beta_0 + \beta_{coverage} 
+$$
+
+Y hat incidence is the expected increase in the measles incidence rate of a given region as a result of the vaccination coverage. If the value of vaccination coverage were zero, the projected measles incidence rate per 1,000,000 will be 651.4025 in a given region. For each increase in vaccination coverage, the projected measles incidence rate per 1,000,000 in a given region would decrease by 6.4115. Vaccination coverage has a significant relationship with the measles incidence rate per 1,000,000 (p = 2 x 10\^-16). Furthermore, the r-squared of this relationship is 0.3079, meaning that a decent amount of variance of the measles incidence rate per 1,000,000 is predicted by this model.
+
+## Discussion
+
+The sharp increase in measles vaccination coverage for both doses over time, as illustrated in Figures 1 and 2, shows that measles vaccination efforts worldwide remain highly successful. However, for the 1st vaccine dose, the percent coverage dips slightly around 2020, the time of the COVID pandemic, and then recovers slowly afterwards. Despite this slight dip, the absence of significant declines in vaccine coverage over time in recent years for both doses indicates that measles vaccination remains strong, despite recent anti-vaccine sentiment. These findings are expected and consistent with the literature, as vaccine coverage around the world for measles has, in fact, significantly increased from 1980 to the present day, and has taken a hit around 2020, the time of the COVID pandemic (Minta et al., 2022).
+
+As illustrated in Figure 3, there is a significant overall decrease in the measles incidence rate per 1,000,000 individuals across all six regions over the entire timeframe. However, in the most recent years for the Western Mediterranean, European, and African Regions, the incidence rate per 1,000,000 individuals has increased slightly. Again, these findings are both expected and consistent with the literature, as the incidence of measles has declined markedly due to significant factors such as vaccination and hygiene (Singh et al., 2022). Furthermore, parts of the world, such as the Western Mediterranean and European regions, have seen a slight resurgence of measles, primarily due to anti-vaccine sentiment (M. Lelinneth B. Novilla et al., 2023). Also, developing regions such as Africa have also seen a slight resurgence of measles in recent years due to a lack of overall resources brought on by the COVID pandemic  (Tulchinsky et al., 2025).
+
+In the first linear model predicting the expected increase in measles cases in a given region based on vaccine coverage, if vaccine coverage were zero, the projected measles cases in that region would be 1,015.836. This intercept is realistic and expected as it is a positive value. Furthermore, for every 1% increase in vaccine coverage, the projected measles cases in a given region would decrease by 7.787. The negative relationship between these two variables was anticipated, as greater vaccine coverage is expected to lead to fewer projected measles cases (Hayman, 2018). 
+
+From additional statistical analysis on the linear model, it was determined that vaccine coverage doesn't have a significant relationship with measles cases (p = 0.6893) as the p-value is far above 0.05. Additionally, the R-squared for this model is extremely low at 0.009088, meaning that not a lot of the variance of measles cases is predicted by this model. 
+
+These findings are unexpected, as other studies show a strong correlation between vaccine coverage and measles cases (Althaus & Salathé, 2015).
+
+In the second linear model predicting the expected increase in the measles incidence rate per 1,000,000 individuals in a given region based on vaccination coverage, if vaccination coverage were set to zero, the projected measles incidence rate per 1,000,000 in that region would be 651.4025. This intercept is realistic and expected as it is a positive value. Additionally, for every 1% increase in vaccination coverage, the projected measles incidence rate in a given region would decrease by 6.4115. The negative relationship between these two variables was expected, as greater vaccine coverage is expected to lead to a lower incidence of measles per 1,000,000 individuals (Gambrell et al., 2022).
+
+In addition to these findings, from additional statistical analysis on this linear model, it was determined that vaccination coverage has a significant relationship with the measles incidence rate per 1,000,000 (p = 2 × 10\^-16), as the p-value is far below 0.05. Moreover, the R-squared for this model is relatively modest at 0.3079, indicating that a substantial portion of the variance in the measles incidence rate per 1,000,000 is explained by this model. These findings are expected and consistent with the literature, as higher vaccination rates are generally known to decrease the incidence of measles (Gambrell et al., 2022). 
+
+Ultimately, these findings highlight the importance of vaccination in reducing overall measles cases and the incidence rate per 1,000,000 individuals. Despite the linear regression model between vaccination rate and measles cases not being expected or aligning with the literature, it is still extremely important to build such models to predict how measles cases will progress in the future based on vaccination rates. Doing so will help us better understand how the pathogenicity of measles may evolve and more accurately predict the likelihood of outbreaks, which could then be controlled more effectively to limit casualties.
+
+## References
+
+A preventable disease that’s on the rise-Measles - Symptoms & causes - Mayo Clinic. (2025). Mayo Clinic. <https://www.mayoclinic.org/diseases-conditions/measles/symptoms-causes/syc-20374857> 
+
+Althaus, C. L., & Salathé, M. (2015). Measles Vaccination Coverage and Cases among Vaccinated Persons. Emerging Infectious Diseases, 21(8), 1480–1481. <https://doi.org/10.3201/eid2108.150284> 
+
+Gambrell, A., Sundaram, M., & Bednarczyk, R. A. (2022). Estimating the number of US children susceptible to measles resulting from COVID-19-related vaccination coverage declines. Vaccine, 40(32), 4574–4579. <https://doi.org/10.1016/j.vaccine.2022.06.033> 
+
+Hayman, D. T. S. (2018). Measles vaccination in an increasingly immunized and developed world. Human Vaccines & Immunotherapeutics, 15(1), 28–33. <https://doi.org/10.1080/21645515.2018.1517074> 
+
+History of measles vaccination. (2018). Who.int. <https://www.who.int/news-room/spotlight/history-of-vaccination/history-of-measles-vaccination> 
+
+History of measles: Outbreaks and vaccine timeline. (2023). Mayo Clinic. <https://www.mayoclinic.org/diseases-conditions/history-disease-outbreaks-vaccine-timeline/measles> 
+
+M. Lelinneth B. Novilla, Goates, M. C., Redelfs, A. H., Quenzer, M., Novilla, K. B., Leffler, T., Holt, C. A., Doria, R. B., Dang, M. T., Hewitt, M., Lind, E., Prickett, E., & Aldridge, K. (2023). Why Parents Say No to Having Their Children Vaccinated against Measles: A Systematic Review of the Social Determinants of Parental Perceptions on MMR Vaccine Hesitancy. Vaccines, 11(5), 926–926. <https://doi.org/10.3390/vaccines11050926> 
+
+Minta, A. A., Ferrari, M., Antoni, S., Portnoy, A., Sbarra, A., Lambert, B., Hauryski, S., Hatcher, C., Nedelec, Y., Datta, D., Ho, L. L., Steulet, C., Gacic-Dobo, M., Rota, P. A., Mulders, M. N., Bose, A. S., Perea, W. A., & O’Connor, P. (2022). Progress Toward Regional Measles Elimination — Worldwide, 2000–2021. MMWR. Morbidity and Mortality Weekly Report, 71(47), 1489–1495. <https://doi.org/10.15585/mmwr.mm7147a1> 
+
+Singh, P., Forthal, D. N., Shah, M., & Bruckner, T.-A. (2022). Association between vaccine preventable diseases in children and improved sanitation following a nationwide sanitation campaign in India: an ecological analysis. BMJ Open, 12(4), e052937–e052937. <https://doi.org/10.1136/bmjopen-2021-052937> 
+
+Stockemer, D., LaMontagne, B., & Scruggs, L. (2012). Bribes and ballots: The impact of corruption on voter turnout in democracies. International Political Science Review, 34(1), 74–90. <https://doi.org/10.1177/0192512111419824> 
+
+Tulchinsky, T. H., Ginsberg, G. M., Abed, Y., Angeles, M. T., C Akukwe, & Bonn, J. (2025). Measles control in developing and developed countries: the case for a two-dose policy. Bulletin of the World Health Organization, 71(1), 93. <https://pmc.ncbi.nlm.nih.gov/articles/PMC2393424/> 
+
+WHAT IS MEASLES? (n.d.). <https://campussuite-storage.s3.amazonaws.com/prod/1559001/66603da0-49ad-11ea-a7a6-0ae97245cb8b/2944099/577ade52-2108-11f0-b4d5-0a58a9feac02/file/Measles%20Fact%20Sheet%20for%20Parents.pdf> 
+
+## Github Repository URL: <https://github.com/treecko31/R-Final-Project>
